@@ -47,6 +47,14 @@ else ()
     set(WITH_SVS OFF CACHE BOOL "" FORCE )
 endif()
 
+# Knowhere's faiss sets svs_runtime_DIR without CACHE, so a local SVS runtime (-D or env)
+# must be in the cache before add_subdirectory, or the release tarball is fetched instead.
+if ( svs_runtime_DIR )
+    set( svs_runtime_DIR "${svs_runtime_DIR}" CACHE PATH "Path to a local svs_runtime CMake package (lib/cmake/svs_runtime), used instead of fetching the SVS tarball" FORCE )
+elseif ( DEFINED ENV{svs_runtime_DIR} )
+    set( svs_runtime_DIR "$ENV{svs_runtime_DIR}" CACHE PATH "Path to a local svs_runtime CMake package (lib/cmake/svs_runtime), used instead of fetching the SVS tarball" FORCE )
+endif()
+
 # Conan 2.x: CMAKE_PREFIX_PATH is set by conan_toolchain.cmake
 FetchContent_Declare(
         knowhere
@@ -72,7 +80,12 @@ endif()
 # propagate here, so we derive the path from FETCHCONTENT_BASE_DIR which
 # is in the CMake cache (set by internal/core/CMakeLists.txt).
 if ( WITH_SVS STREQUAL "ON" )
-    set( _SVS_LIB_DIR "${FETCHCONTENT_BASE_DIR}/svs-src/lib" )
+    if ( svs_runtime_DIR )
+        # Assumes the <prefix>/lib/cmake/svs_runtime layout of an installed runtime.
+        get_filename_component( _SVS_LIB_DIR "${svs_runtime_DIR}/../.." ABSOLUTE )
+    else()
+        set( _SVS_LIB_DIR "${FETCHCONTENT_BASE_DIR}/svs-src/lib" )
+    endif()
     if ( EXISTS "${_SVS_LIB_DIR}" )
         install(DIRECTORY ${_SVS_LIB_DIR}/
                 DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}
