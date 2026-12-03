@@ -34,11 +34,15 @@ RUN curl -L -o /tini https://github.com/krallin/tini/releases/download/v0.19.0/t
 
 RUN groupadd -r milvus && useradd -r -g milvus milvus && \
     install -d -o milvus -g milvus /milvus /milvus/bin /var/lib/milvus
-COPY --chown=milvus:milvus --chmod=774 ./bin/milvus /milvus/bin/milvus
+# chmod 755, not the stock 774: GEM Milvus v10 runs standalone as an arbitrary host UID
+# (docker-compose.gem-v10-image-override.yaml, notes/postmortems/2026-12-03-docker-volume-cleanup.md),
+# which is in neither the milvus user nor group, so these need an "other" exec/read bit to run
+# the binary and load configs/libs at all; no "other" write is added.
+COPY --chown=milvus:milvus --chmod=755 ./bin/milvus /milvus/bin/milvus
 
-COPY --chown=milvus:milvus --chmod=774 ./configs/ /milvus/configs/
+COPY --chown=milvus:milvus --chmod=755 ./configs/ /milvus/configs/
 
-COPY --chown=milvus:milvus --chmod=774 ./lib/ /milvus/lib/
+COPY --chown=milvus:milvus --chmod=755 ./lib/ /milvus/lib/
 
 ENV PATH=/milvus/bin:$PATH
 ENV LD_LIBRARY_PATH=/milvus/lib:$LD_LIBRARY_PATH:/usr/lib
